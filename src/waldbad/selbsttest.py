@@ -45,8 +45,20 @@ def run() -> int:
             schritte.append("PDF und Excel")
             sess.close(make_backup=False)
     except Exception:  # noqa: BLE001
-        print("Selbsttest FEHLGESCHLAGEN nach:", ", ".join(schritte) or "-", file=sys.stderr)
-        traceback.print_exc()
+        text = f"Selbsttest FEHLGESCHLAGEN nach: {', '.join(schritte) or '-'}\n\n{traceback.format_exc()}"
+        _melden(text, ok=False)
         return 1
-    print("Selbsttest in Ordnung:", ", ".join(schritte))
+    _melden(f"Selbsttest in Ordnung: {', '.join(schritte)}", ok=True)
     return 0
+
+
+def _melden(text: str, ok: bool) -> None:
+    """Ausgabe auf der Konsole; im Fensterbetrieb (ohne Konsole) zusätzlich als Meldung."""
+    if sys.stdout is not None:
+        print(text, file=sys.stdout if ok else sys.stderr)
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtWidgets import QMessageBox
+
+    if QGuiApplication.instance() is not None and QGuiApplication.platformName() != "offscreen":
+        box = QMessageBox.information if ok else QMessageBox.critical
+        box(None, "Selbsttest", text)
