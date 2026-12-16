@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "waldbad-mitgliederverwaltung"
+version = "0.1.0"
+description = "Mitgliederverwaltung für den Waldbadverein"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.8",
+    "cryptography>=43",
+    "reportlab>=4.2",
+    "openpyxl>=3.1",
+    "lxml>=5.3",
+    "access-parser>=0.0.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyinstaller>=6.10"]
+
+[project.gui-scripts]
+mitgliederverwaltung = "waldbad.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+waldbad = ["resources/*", "resources/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
