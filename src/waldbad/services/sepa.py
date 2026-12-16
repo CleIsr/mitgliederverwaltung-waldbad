@@ -83,7 +83,12 @@ def vorschau(
         v.warnungen.append("In den Vereinsdaten fehlt der Name des Vereins bzw. Kontoinhabers.")
     if faelligkeit <= heute:
         v.warnungen.append("Das Fälligkeitsdatum muss in der Zukunft liegen.")
-    elif (faelligkeit - heute).days < 14:
+    if not util.target_bankarbeitstag(faelligkeit):
+        v.warnungen.append(
+            "Das Fälligkeitsdatum ist kein Bankarbeitstag (Wochenende oder Feiertag). "
+            "Die Bank bucht dann erst am nächsten Bankarbeitstag ab."
+        )
+    if heute < faelligkeit and (faelligkeit - heute).days < 14:
         v.warnungen.append(
             "Zwischen Vorabankündigung und Fälligkeit sollen in der Regel 14 Kalendertage liegen, "
             "sofern mit den Mitgliedern nichts anderes vereinbart ist."

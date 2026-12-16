@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 # ----------------------------------------------------------------- Datum
@@ -72,6 +72,34 @@ def add_months(d: date, months: int) -> date:
         except ValueError:
             continue
     raise ValueError("Datum nicht berechenbar")  # pragma: no cover
+
+
+def ostersonntag(jahr: int) -> date:
+    """Ostersonntag nach der Gaußschen Osterformel (Anonymer Gregorianischer Algorithmus)."""
+    a = jahr % 19
+    b, c = divmod(jahr, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7  # noqa: E741
+    m = (a + 11 * h + 22 * l) // 451
+    monat, tag = divmod(h + l - 7 * m + 114, 31)
+    return date(jahr, monat, tag + 1)
+
+
+def target_bankarbeitstag(d: date) -> bool:
+    """TARGET2-Geschäftstag: kein Wochenende, nicht Neujahr, Karfreitag, Ostermontag,
+    1. Mai, 25. und 26. Dezember."""
+    if d.weekday() >= 5:
+        return False
+    ostern = ostersonntag(d.year)
+    feiertage = {
+        date(d.year, 1, 1), ostern - timedelta(days=2), ostern + timedelta(days=1), date(d.year, 5, 1),
+        date(d.year, 12, 25), date(d.year, 12, 26),
+    }
+    return d not in feiertage
 
 
 # ----------------------------------------------------------------- Geld

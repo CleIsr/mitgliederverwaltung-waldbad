@@ -231,7 +231,7 @@ def test_status_changes(session):
 def test_sepa_xml(session):
     ids = standard_bestand(session)
     beitraege.erzeuge_beitragsliste(session, 2025)
-    v = sepa.vorschau(session, date(2025, 3, 15), 2025, heute=date(2025, 2, 20))
+    v = sepa.vorschau(session, date(2025, 3, 17), 2025, heute=date(2025, 2, 20))
     assert {p.person_id for p in v.posten} == {ids["max"], ids["erika"], ids["neu"]}
     assert v.summe_cent == 3000 + 7200 + 1500
     assert v.warnungen == []
@@ -242,11 +242,11 @@ def test_sepa_xml(session):
     assert doc.findtext(".//d:GrpHdr/d:CtrlSum", namespaces=ns) == "117.00"
     assert doc.findtext(".//d:CdtrSchmeId/d:Id/d:PrvtId/d:Othr/d:Id", namespaces=ns) == GLAEUBIGER_ID
     assert doc.findtext(".//d:SeqTp", namespaces=ns) == "RCUR"
-    assert doc.findtext(".//d:ReqdColltnDt", namespaces=ns) == "2025-03-15"
+    assert doc.findtext(".//d:ReqdColltnDt", namespaces=ns) == "2025-03-17"
     zwecke = doc.xpath("//d:Ustrd/text()", namespaces=ns)
     assert "Mitgliedsbeitrag 2025 Max Mustermann" in zwecke
     # Beiträge sind danach bezahlt und erscheinen nicht erneut
-    assert sepa.vorschau(session, date(2025, 3, 15), 2025, heute=date(2025, 2, 20)).posten == []
+    assert sepa.vorschau(session, date(2025, 3, 17), 2025, heute=date(2025, 2, 20)).posten == []
     assert lauf.anzahl == 3 and sepa.lauf_xml(session, lauf.id) == xml
     sepa.ruecklastschrift(session, v.posten[0].beitrag_id)
     assert beitraege.get_beitrag(session, v.posten[0].beitrag_id).status == "zurueckgebucht"
@@ -258,3 +258,19 @@ def test_sepa_warnings_and_validation(session):
     assert any("14 Kalendertage" in w for w in v.warnungen)
     with pytest.raises(ValueError):
         sepa.validate_xml(b"<Document xmlns='urn:iso:std:iso:20022:tech:xsd:pain.008.001.08'/>")
+
+
+def test_target_holidays():
+    assert util.ostersonntag(2025) == date(2025, 4, 20)
+    assert util.ostersonntag(2027) == date(2027, 3, 28)
+    assert not util.target_bankarbeitstag(date(2025, 4, 18))  # Karfreitag
+    assert not util.target_bankarbeitstag(date(2025, 4, 21))  # Ostermontag
+    assert not util.target_bankarbeitstag(date(2027, 1, 1))
+    assert not util.target_bankarbeitstag(date(2025, 3, 15))  # Samstag
+    assert util.target_bankarbeitstag(date(2025, 3, 17))
+
+
+def test_sepa_warns_on_bank_holiday(session):
+    standard_bestand(session)
+    v = sepa.vorschau(session, date(2027, 1, 1), heute=date(2026, 12, 1))
+    assert any("kein Bankarbeitstag" in w for w in v.warnungen)
