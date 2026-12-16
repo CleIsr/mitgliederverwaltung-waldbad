@@ -108,6 +108,11 @@ class MainWindow(QMainWindow):
         a_quit.triggered.connect(self.close)
         for a in (a_save, a_pw):
             m.addAction(a)
+        if self.sess.role.manages_users:
+            a_import = QAction("Aus Access übernehmen …", self)
+            a_import.triggered.connect(self._access_import)
+            a_import.setEnabled(not self.sess.readonly)
+            m.addAction(a_import)
         m.addSeparator()
         m.addAction(a_quit)
         h = self.menuBar().addMenu("&Hilfe")
@@ -179,6 +184,20 @@ class MainWindow(QMainWindow):
         LoeschDialog(self.sess, self).exec()
         self.uebersicht.refresh()
         self._update_status()
+
+    def _access_import(self) -> None:
+        from .import_dialog import starte_import
+
+        erg = starte_import(self.sess, self)
+        if erg is None:
+            return
+        self._save()
+        self.pages[self.nav.currentRow()].refresh()
+        text = f"Übernommen: {erg.personen} Personen, {erg.einsaetze} Arbeitseinsätze, {erg.familien} Familien."
+        if erg.beitraege:
+            text += f"\nAngelegte offene Beiträge: {erg.beitraege}."
+        info(self, text + "\n\nBitte die Hinweise aus der Vorschau abarbeiten.")
+        self._startup_checks()
 
     @guarded
     def _change_pw(self) -> None:

@@ -11,3 +11,6 @@ dist/
 *.accdb
 *.mdb
 Sicherungen/
+
+# Erfundene Access-Testdatei (keine echten Daten)
+!tests/fixtures/*.accdb

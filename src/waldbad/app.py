@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QLocale, Qt
+from PySide6.QtCore import QLibraryInfo, QLocale, Qt, QTranslator
 from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication, QDialog
 
@@ -33,6 +33,12 @@ def create_app(argv: list[str] | None = None) -> QApplication:
     app.setApplicationVersion(__version__)
     app.setOrganizationName("Waldbadverein")
     QLocale.setDefault(QLocale(QLocale.Language.German, QLocale.Country.Germany))
+    # Standardknöpfe wie „Abbrechen“, „Ja“, „Nein“ auf Deutsch
+    if not getattr(app, "_waldbad_translator", None):
+        translator = QTranslator(app)
+        if translator.load("qtbase_de", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            app.installTranslator(translator)
+            app._waldbad_translator = translator
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     try:
@@ -47,6 +53,10 @@ def create_app(argv: list[str] | None = None) -> QApplication:
 
 
 def main() -> int:
+    if "--selbsttest" in sys.argv:
+        from .selbsttest import run
+
+        return run()
     app = create_app()
     from .ui.main_window import MainWindow
     from .ui.start import LoginDialog

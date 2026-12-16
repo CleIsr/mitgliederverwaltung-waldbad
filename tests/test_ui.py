@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import shutil
+from pathlib import Path
 from datetime import date
 
 import pytest
@@ -13,7 +15,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from waldbad.app import create_app  # noqa: E402
 from waldbad.services import arbeitseinsaetze as ae  # noqa: E402
 from waldbad.services import beitraege, personen, sepa  # noqa: E402
-from waldbad.ui import main_window, pages_kasse, pages_personen, pages_verwaltung, widgets  # noqa: E402
+from waldbad.ui import import_dialog, main_window, pages_kasse, pages_personen, pages_verwaltung, widgets  # noqa: E402
 
 from .testdaten import standard_bestand  # noqa: E402
 
@@ -26,7 +28,7 @@ def app():
 @pytest.fixture
 def meldungen(monkeypatch):
     log: list[str] = []
-    for mod in (widgets, main_window, pages_kasse, pages_personen, pages_verwaltung):
+    for mod in (widgets, main_window, pages_kasse, pages_personen, pages_verwaltung, import_dialog):
         for name in ("info", "warn", "fehler"):
             if hasattr(mod, name):
                 monkeypatch.setattr(mod, name, lambda _p, text, *a, _n=name, **k: log.append(f"{_n}: {text}"))
@@ -130,3 +132,31 @@ def test_beitragsstatus_buttons(app, session, meldungen, monkeypatch):
     page.table.selectRow(0)
     page._status("erlassen")
     assert beitraege.summen(session, 2025)["erlassen"] > 0
+
+
+@pytest.mark.skipif(shutil.which("mdb-json") is None, reason="mdbtools nicht installiert")
+def test_access_import_dialog(app, session, meldungen):
+    """Nur mit der erfundenen Access-Testdatei."""
+    fixture = Path(__file__).parent / "fixtures" / "testvorlage.accdb"
+    dlg = import_dialog.ImportDialog(session)
+    dlg.lade(fixture)
+    text = dlg.vorschau.toPlainText()
+    assert text.startswith("Gefunden: 6 Personen") and "Familie Beispiel" in text and "Kaputt, Karla" in text
+    assert dlg.b_ok.isEnabled()
+    dlg._uebernehmen()
+    assert dlg.ergebnis.personen == 6
+    assert len(personen.list_personen(session, "alle")) == 6
+    import_dialog.starte_import(session, None)
+    assert any("nur in eine neue" in m for m in meldungen)
+
+
+def test_access_import_dialog_bad_source(app, session, tmp_path, meldungen):
+    dlg = import_dialog.ImportDialog(session)
+    dlg.lade(tmp_path)
+    assert "tbl_Personen" in dlg.vorschau.toPlainText() and not dlg.b_ok.isEnabled()
+
+
+def test_selbsttest(app):
+    from waldbad import selbsttest
+
+    assert selbsttest.run() == 0
